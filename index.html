@@ -166,6 +166,7 @@ td select{padding:4px;border:1px solid var(--line);background:#fff}
 <div id="app"><div class="center">載入型錄中</div></div>
 <dialog id="dlg"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const API_URL='https://script.google.com/macros/s/AKfycbx2yfJk737W88NwaeQcGe9IEGTBeLlyj42AZ9c-SZOVo_w1qP0GIZhX1EXLrrQ4iMYYKA/exec';
 const LINE='@473dadky';
@@ -330,7 +331,7 @@ function csv(name,rows){
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();URL.revokeObjectURL(a.href);
 }
 function renderAdmin(){
- const T={orders:'訂單明細',summary:'叫貨彙總',add:'代客下單',cover:'首圖設定'};
+ const T={orders:'訂單明細',summary:'叫貨彙總',add:'代客下單',cover:'首圖設定',dl:'圖片下載'};
  const tot=AD.summary.reduce((a,r)=>({q:a.q+r.qty,k:a.k+r.qty*r.krw,s:a.s+r.qty*r.ship,c:a.c+r.qty*r.cost}),{q:0,k:0,s:0,c:0});
  let body='';
  if(tab==='orders')body=`<div class="bar"><button class="ghost" id="xo">下載明細 CSV</button><span class="sub">共 ${AD.orders.length} 筆</span></div><div class="tablewrap"><table><tr><th>訂單</th><th>時間</th><th>姓名</th><th>電話</th><th>部門</th><th>類型</th><th>品項</th><th class="n">金額</th><th>付款</th><th>方式</th><th>備註</th><th></th></tr>
@@ -343,11 +344,21 @@ function renderAdmin(){
  <label class="f">品項，一行一筆「品編 數量」<textarea name="lines" rows="5" required placeholder="KRBL001DS-BL 1"></textarea></label><label class="f">備註<input name="note"></label>
  <p class="err" id="ae" hidden></p><button class="primary" style="margin-top:12px">建立訂單</button></form>
  <p class="sub">客戶訂單以售價計算，員工訂單以員工價計算；截止後仍可在這裡建立。可用品編共 ${AD.skus.length} 個。</p>`;
+ if(tab==='dl')body=CAT?`<p class="sub">勾選要下載的系列，所有照片會轉成 JPG 並打包成一個 ZIP。每個系列一個資料夾，另附「品編」資料夾，以品編命名各顏色的主圖，方便上架。</p>
+ <div class="bar"><button class="ghost" id="dlall">全選</button><button class="ghost" id="dlnone">全不選</button>
+ <label>尺寸 <select id="dlsize"><option value="0">原始尺寸</option><option value="1200">長邊 1200 px</option><option value="800">長邊 800 px</option></select></label>
+ <button class="primary" id="dlgo">下載 JPG（ZIP）</button><span class="sub" id="dlst"></span></div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px">${CAT.series.map(s=>`<label class="payopt" style="margin:0"><input type="checkbox" data-dl="${esc(s.id)}" checked><span>${esc(s.id)} ${esc(s.name)}</span></label>`).join('')}</div>`:'<p class="sub">載入型錄中</p>';
  if(tab==='cover')body=CAT?`<p class="sub">點系列展開，從現有照片中點一張設為型錄首圖。未設定時使用第一個品項的照片。</p><div class="covers">${CAT.series.map(s=>{const def=(s.items.find(i=>i.img)||{}).img;const cur=s.cover||def;return `<details class="cv" data-cv="${esc(s.id)}"><summary><img referrerpolicy="no-referrer" src="${img(cur,160)}" alt=""><span>${esc(s.id)} ${esc(s.name)}<br><small class="sub">${s.cover?'已自訂首圖':'預設首圖'}</small></span></summary><div class="pick" data-pick="${esc(s.id)}"><span class="sub">載入照片中</span></div>${s.cover?`<button class="linkbtn" data-reset="${esc(s.id)}" style="margin-top:8px">改回預設首圖</button>`:''}</details>`}).join('')}</div>`:'<p class="sub">載入型錄中</p>';
  $('#app').innerHTML=`<div class="wrap"><header class="top"><h1 style="font-size:36px">預購後台</h1><p><a href="?view=staff">員工下單頁</a>｜<a href="./">客戶型錄頁</a>｜<a href="?view=print">型錄輸出</a></p></header>
  <div class="bar"><span>員工預購：${AD.open?'開放中':'已關閉'}（截止 ${fmtDeadline(AD.deadline)}）</span><button class="ghost" id="tg">${AD.closed?'重新開放':'立即關閉'}</button><button class="ghost" id="rf">重新整理</button></div>
  <div class="tabs">${Object.keys(T).map(k=>`<button class="pill" aria-pressed="${k===tab}" data-tab="${k}">${T[k]}</button>`).join('')}</div>${body}</div>`;
- $('#app').querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{tab=b.dataset.tab;renderAdmin();if(tab==='cover'&&!CAT){try{CAT=await get('');}catch(x){alertErr(x.message)}renderAdmin()}});
+ $('#app').querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{tab=b.dataset.tab;renderAdmin();if((tab==='cover'||tab==='dl')&&!CAT){try{CAT=await get('');}catch(x){alertErr(x.message)}renderAdmin()}});
+ const dg=$('#dlgo');if(dg){
+  $('#dlall').onclick=()=>document.querySelectorAll('[data-dl]').forEach(c=>c.checked=true);
+  $('#dlnone').onclick=()=>document.querySelectorAll('[data-dl]').forEach(c=>c.checked=false);
+  dg.onclick=()=>downloadJpgs([...document.querySelectorAll('[data-dl]:checked')].map(c=>c.dataset.dl),+$('#dlsize').value);
+ }
  $('#app').querySelectorAll('[data-cv]').forEach(d=>d.ontoggle=()=>{if(d.open)loadPick(d.dataset.cv)});
  $('#app').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
   if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='確定刪除？';b.style.color='var(--err)';setTimeout(()=>{if(b.isConnected&&b.dataset.confirm==='1'){b.dataset.confirm='';b.textContent='刪除';b.style.color=''}},4000);return}
@@ -368,6 +379,29 @@ function renderAdmin(){
   const items=d.lines.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const[s,q]=l.split(/\s+/);return{sku:s,qty:Number(q||1)}});
   try{const r=await post({action:'admin_order',password:pw,token:Date.now()+'-'+Math.random(),kind:d.kind,name:d.name,phone:d.phone,dept:d.dept,note:d.note,items});tab='orders';await loadAdmin();}catch(x){er.textContent=x.message;er.hidden=false}
  };
+}
+function toJpg(id,size){return new Promise((ok,bad)=>{const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';
+ im.onload=()=>{let w=im.naturalWidth,h=im.naturalHeight;if(size&&Math.max(w,h)>size){const r=size/Math.max(w,h);w=Math.round(w*r);h=Math.round(h*r)}
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+  c.toBlob(b=>b?ok(b):bad(new Error('轉檔失敗')),'image/jpeg',0.92)};
+ im.onerror=()=>bad(new Error('圖片無法讀取'));im.src=`https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=s0`;})}
+async function downloadJpgs(ids,size){
+ const st=$('#dlst'),btn=$('#dlgo');if(!ids.length){st.textContent='請至少勾選一個系列';return}
+ if(typeof JSZip==='undefined'){st.textContent='壓縮元件載入失敗，請重新整理頁面';return}
+ btn.disabled=true;const zip=new JSZip();let n=0,fail=[];const cache={};
+ const get1=async id=>{if(!cache[id])cache[id]=toJpg(id,size);return cache[id]};
+ for(const sid of ids){
+  const s=CAT.series.find(x=>x.id===sid);if(!s)continue;
+  if(!GAL[sid]){try{GAL[sid]=(await get('action=gallery&series='+encodeURIComponent(sid))).images||[]}catch(e){GAL[sid]=[]}}
+  const all=[...new Set([...GAL[sid],...s.items.map(i=>i.img)].filter(Boolean))];
+  const folder=`${sid}_${s.name}`.replace(/[\\/:*?"<>|]/g,'');
+  for(let k=0;k<all.length;k++){st.textContent=`處理中 ${sid}（${k+1}/${all.length}）`;try{zip.file(`${folder}/${sid}_${String(k+1).padStart(2,'0')}.jpg`,await get1(all[k]));n++}catch(e){fail.push(sid+' 第 '+(k+1)+' 張')}}
+  for(const it of s.items){if(!it.img)continue;try{zip.file(`品編/${it.sku}.jpg`,await get1(it.img))}catch(e){}}
+ }
+ st.textContent='壓縮中';
+ const blob=await zip.generateAsync({type:'blob'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ const d=new Date();a.download=`韓國寢具圖片_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.zip`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ st.textContent=`完成，共 ${n} 張${fail.length?`；${fail.length} 張無法下載：${fail.slice(0,5).join('、')}${fail.length>5?'…':''}`:''}`;btn.disabled=false;
 }
 async function loadPick(id){
  const box=$(`[data-pick="${id}"]`);if(!box)return;
