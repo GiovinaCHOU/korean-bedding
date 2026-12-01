@@ -195,7 +195,7 @@ async function get(q){const r=await fetch(API_URL+'?'+q);const j=await r.json();
 async function post(b){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)});const j=await r.json();if(j.error)throw new Error(j.error);return j}
 const shownPrice=i=>STAFF?i.staff:i.price;
 const skuMap=()=>Object.fromEntries(DATA.series.flatMap(s=>s.items.map(i=>[i.sku,i])));
-const fmtDeadline=d=>{const t=new Date(d);return `${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`};
+const fmtDeadline=d=>{const t=new Date(d);return `${t.getFullYear()!==new Date().getFullYear()?t.getFullYear()+'/':''}${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`};
 
 function sizesBlock(){return `<section class="sizes"><h2>尺寸與注意事項</h2><p style="margin:0 0 14px">以下尺寸因工廠生產批次不同，正負 5 cm 為合理誤差範圍。</p><div class="cols">
 <div><h3>棉被</h3><ul><li>S：150×200 cm（接近台灣標準雙人）</li><li>Q：200×230 cm（接近台灣雙人加大）</li><li>BB：100×150 cm</li></ul></div>
@@ -209,7 +209,7 @@ function renderShop(){
  const list=DATA.series.filter(s=>filter==='全部'||s.items.some(i=>i.type===filter));
  const count=cart.reduce((a,c)=>a+c.qty,0);
  $('#app').innerHTML=`<div class="wrap"><header class="top"><h1>韓國寢具型錄</h1>
- <p>${STAFF?`員工預購至 <span class="deadline">${fmtDeadline(DATA.deadline)}</span>，${DATA.open?'選好款式後送出訂單，預計 11/30 前到貨。':'目前已截止，如需協助請私訊官方 LINE。'}`:`歡迎挑選喜歡的款式，想訂購請告訴永美門市人員，或私訊官方 LINE ${LINE}。`}</p><p style="margin-top:14px">${lineBtn()}</p></header></div>
+ <p>${STAFF?`員工預購至 <span class="deadline">${fmtDeadline(DATA.deadline)}</span>，${DATA.open?`選好款式後送出訂單${DATA.arrival?'，'+esc(DATA.arrival):''}。`:'目前已截止，如需協助請私訊官方 LINE。'}`:`歡迎挑選喜歡的款式，想訂購請告訴永美門市人員，或私訊官方 LINE ${LINE}。`}</p><p style="margin-top:14px">${lineBtn()}</p></header></div>
  <nav class="filters" aria-label="依品類篩選"><div class="wrap">${types.map(t=>`<button class="pill" aria-pressed="${t===filter}" data-f="${esc(t)}">${esc(t)}</button>`).join('')}${STAFF?`<button class="cartbtn" id="openCart">訂購清單（${count}）</button>`:''}</div></nav>
  <main class="wrap"><div class="grid">${list.map(card).join('')}</div>${sizesBlock()}<p class="foot"><a href="?view=admin">管理後台</a></p></main>`;
  $('#app').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderShop()});
@@ -352,6 +352,10 @@ function renderAdmin(){
  if(tab==='cover')body=CAT?`<p class="sub">點系列展開，從現有照片中點一張設為型錄首圖。未設定時使用第一個品項的照片。</p><div class="covers">${CAT.series.map(s=>{const def=(s.items.find(i=>i.img)||{}).img;const cur=s.cover||def;return `<details class="cv" data-cv="${esc(s.id)}"><summary><img referrerpolicy="no-referrer" src="${img(cur,160)}" alt=""><span>${esc(s.id)} ${esc(s.name)}<br><small class="sub">${s.cover?'已自訂首圖':'預設首圖'}</small></span></summary><div class="pick" data-pick="${esc(s.id)}"><span class="sub">載入照片中</span></div>${s.cover?`<button class="linkbtn" data-reset="${esc(s.id)}" style="margin-top:8px">改回預設首圖</button>`:''}</details>`}).join('')}</div>`:'<p class="sub">載入型錄中</p>';
  $('#app').innerHTML=`<div class="wrap"><header class="top"><h1 style="font-size:36px">預購後台</h1><p><a href="?view=staff">員工下單頁</a>｜<a href="./">客戶型錄頁</a>｜<a href="?view=print">型錄輸出</a></p></header>
  <div class="bar"><span>員工預購：${AD.open?'開放中':'已關閉'}（截止 ${fmtDeadline(AD.deadline)}）</span><button class="ghost" id="tg">${AD.closed?'重新開放':'立即關閉'}</button><button class="ghost" id="rf">重新整理</button><button class="ghost" id="rfc" title="試算表或照片資料夾有更新時，按這裡讓型錄馬上顯示最新內容">立即更新型錄</button></div>
+ <form class="bar" id="dlf" style="background:var(--paper);padding:10px 12px"><b>開放預購</b>
+  <label>截止時間 <input type="datetime-local" name="deadline" required value="${toLocalInput(AD.deadline)}" style="padding:5px;border:1px solid var(--line)"></label>
+  <label>到貨說明 <input name="arrival" maxlength="60" value="${esc(AD.arrival||'')}" placeholder="例：預計 12/31 前到貨" style="padding:5px;border:1px solid var(--line);width:200px"></label>
+  <button class="primary">儲存並開放</button><span class="sub" id="dlmsg"></span></form>
  <div class="tabs">${Object.keys(T).map(k=>`<button class="pill" aria-pressed="${k===tab}" data-tab="${k}">${T[k]}</button>`).join('')}</div>${body}</div>`;
  $('#app').querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{tab=b.dataset.tab;renderAdmin();if((tab==='cover'||tab==='dl')&&!CAT){try{CAT=await get('');}catch(x){alertErr(x.message)}renderAdmin()}});
  const dg=$('#dlgo');if(dg){
@@ -367,6 +371,9 @@ function renderAdmin(){
  });
  $('#app').querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>saveCover(b.dataset.reset,''));
  $('#rf').onclick=loadAdmin;
+ $('#dlf').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const m=$('#dlmsg');
+  const t=new Date(d.deadline);if(t<new Date()){m.textContent='截止時間要晚於現在';return}
+  m.textContent='儲存中';try{await post({action:'admin_deadline',password:pw,deadline:t.toISOString(),arrival:d.arrival});await loadAdmin();$('#dlmsg').textContent='已開放，員工頁約 1 分鐘內更新'}catch(x){m.textContent=x.message}};
  $('#rfc').onclick=async()=>{const b=$('#rfc');b.disabled=true;b.textContent='更新中';try{const r=await post({action:'admin_refresh',password:pw});CAT=null;Object.keys(GAL).forEach(k=>delete GAL[k]);b.textContent=`已更新（${r.series} 個系列）`}catch(x){alertErr(x.message);b.textContent='立即更新型錄'}b.disabled=false};
  $('#tg').onclick=async()=>{await post({action:'admin_toggle',password:pw,closed:!AD.closed});loadAdmin()};
  const xo=$('#xo');if(xo)xo.onclick=()=>csv('韓被訂單明細.csv',[['訂單編號','時間','姓名','電話','部門','類型','品編','數量','品項','單價','付款狀態','付款方式','備註'],...AD.orders.flatMap(o=>o.lines.map(l=>[o.id,o.date,o.name,o.phone,o.dept,o.kind,l.sku,l.qty,l.name,l.unit,o.pay,o.method,o.note]))]);
@@ -417,6 +424,7 @@ async function saveCover(id,image){
  try{await post({action:'admin_cover',password:pw,series:id,image});const s=CAT.series.find(x=>x.id===id);if(image)s.cover=image;else delete s.cover;renderAdmin();const d=$(`[data-cv="${id}"]`);if(d){d.open=true;loadPick(id)}}
  catch(x){alertErr(x.message)}
 }
+function toLocalInput(iso){const t=new Date(iso);if(isNaN(t))return '';const p=n=>String(n).padStart(2,'0');return `${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`}
 function alertErr(m){const p=document.createElement('p');p.className='err';p.textContent=m;$('#app .wrap').prepend(p)}
 
 
