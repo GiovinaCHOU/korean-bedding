@@ -196,9 +196,10 @@ const saveCart=()=>{try{localStorage.setItem('krbl_cart',JSON.stringify(cart))}c
 const dlg=$('#dlg');
 
 const KW=/(絨毛|毛絨|純?天絲|撞色|雙色|雙面|棉被|四季|冬被|枕套|床墊)/;
+const XTYPE={DD:['四季被','D'],TDD:['四季厚被','D'],WDD:['冬被','D']};
 const XCOLOR={BR:'棕',YL:'黃',NV:'深藍',PP:'紫',OR:'橘',IV:'米白'};
 function seriesNameOf(s){const it=s.items.find(i=>!/床墊|枕套/.test(i.name))||s.items[0];if(!it)return s.name;const base=it.name.split('｜')[0].replace(/（.*$/,'').trim();if(/\s/.test(base))return base.split(/\s+/)[0];const m=base.match(new RegExp('^(.+?)\\s*'+KW.source));return m?m[1]:base}
-function tidy(j){(j.series||[]).forEach(s=>{s.name=seriesNameOf(s);s.items.forEach(i=>{if(XCOLOR[i.color])i.color=XCOLOR[i.color];if(!i.dim){const d=String(i.name).match(/(\d{2,3})\s*[x×X*＊]\s*(\d{2,3})/);i.dim=d?d[1]+'x'+d[2]:(!/枕套|床墊/.test(i.type)&&SIZE_NOTE[i.size]?SIZE_NOTE[i.size].replace(' cm','').replace('×','x'):'')}})});return j}
+function tidy(j){(j.series||[]).forEach(s=>{s.name=seriesNameOf(s);s.items.forEach(i=>{const cd=(i.sku.match(/^KRBL\d{3}([A-Z]+)/)||[])[1];if(i.type==='其他'&&XTYPE[cd])[i.type,i.size]=XTYPE[cd];if(XCOLOR[i.color])i.color=XCOLOR[i.color];if(!i.dim){const d=String(i.name).match(/(\d{2,3})\s*[x×X*＊]\s*(\d{2,3})/);i.dim=d?d[1]+'x'+d[2]:(!/枕套|床墊/.test(i.type)&&SIZE_NOTE[i.size]?SIZE_NOTE[i.size].replace(' cm','').replace('×','x'):'')}})});return j}
 const catOf=i=>i.type==='毛絨枕套'?'枕套':i.type;
 async function get(q){const r=await fetch(API_URL+'?'+q);const j=await r.json();if(j.error)throw new Error(j.error);return tidy(j)}
 async function post(b){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)});const j=await r.json();if(j.error)throw new Error(j.error);return j}
@@ -441,7 +442,7 @@ function alertErr(m){const p=document.createElement('p');p.className='err';p.tex
 /* 型錄輸出 */
 const PRINT=VIEW==='print';
 (()=>{const ua=navigator.userAgent;const wk=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Safari/.test(ua)&&!/Chrome|Chromium|Edg|OPR/.test(ua));if(wk)document.documentElement.classList.add('wk-print')})();
-const SIZE_NOTE={S:'150×200 cm',Q:'200×230 cm',BB:'100×150 cm'};
+const SIZE_NOTE={S:'150×200 cm',Q:'200×230 cm',D:'180×220 cm',BB:'100×150 cm'};
 const BED={S:'120×200 cm',Q:'155×205 cm',K:'180×220 cm'};
 function dimOf(i){if(i.type==='床墊')return BED[i.size]||i.dim;if(i.type.includes('枕套'))return '50×70 cm';return SIZE_NOTE[i.size]||i.dim}
 function sizeLabel(i){if(i.type.includes('枕套'))return '';if(i.type==='四季被'&&i.size==='BB')return '童被';return i.size}
@@ -496,7 +497,7 @@ function drawPrint(){
   const th=[0,1,2,3].map(n=>c.thumbs&&c.thumbs[n]!==undefined&&c.thumbs[n]!==null?c.thumbs[n]:auto[n]);
   const showThumbs=EDIT||th.some(t=>t&&t!=='-');
   const groups=[];const gk={};
-  [...s.items].sort((a,b)=>TYPE_ORDER.indexOf(a.type)-TYPE_ORDER.indexOf(b.type)||['BB','S','Q','K','50×70'].indexOf(a.size)-['BB','S','Q','K','50×70'].indexOf(b.size)).forEach(i=>{
+  [...s.items].sort((a,b)=>TYPE_ORDER.indexOf(a.type)-TYPE_ORDER.indexOf(b.type)||['BB','S','D','Q','K','50×70'].indexOf(a.size)-['BB','S','D','Q','K','50×70'].indexOf(b.size)).forEach(i=>{
    const g=i.type+'|'+i.size;if(!gk[g]){gk[g]={type:i.type,size:sizeLabel(i),dim:dimOf(i),prices:new Set(),staff:new Set(),colors:[],skus:[]};groups.push(gk[g])}
    gk[g].prices.add(i.price);if(i.staff)gk[g].staff.add(i.staff);gk[g].colors.push(i.color);gk[g].skus.push(i.sku)});
   const colors=[...new Map(s.items.map(i=>[i.color,i])).values()];
