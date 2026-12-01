@@ -195,7 +195,12 @@ try{cart=JSON.parse(localStorage.getItem('krbl_cart')||'[]')}catch(e){}
 const saveCart=()=>{try{localStorage.setItem('krbl_cart',JSON.stringify(cart))}catch(e){}};
 const dlg=$('#dlg');
 
-async function get(q){const r=await fetch(API_URL+'?'+q);const j=await r.json();if(j.error)throw new Error(j.error);return j}
+const KW=/(絨毛|毛絨|純?天絲|撞色|雙色|雙面|棉被|四季|冬被|枕套|床墊)/;
+const XCOLOR={BR:'棕',YL:'黃',NV:'深藍',PP:'紫',OR:'橘',IV:'米白'};
+function seriesNameOf(s){const it=s.items.find(i=>!/床墊|枕套/.test(i.name))||s.items[0];if(!it)return s.name;const base=it.name.split('｜')[0].replace(/（.*$/,'').trim();if(/\s/.test(base))return base.split(/\s+/)[0];const m=base.match(new RegExp('^(.+?)\\s*'+KW.source));return m?m[1]:base}
+function tidy(j){(j.series||[]).forEach(s=>{s.name=seriesNameOf(s);s.items.forEach(i=>{if(XCOLOR[i.color])i.color=XCOLOR[i.color]})});return j}
+const catOf=i=>i.type==='毛絨枕套'?'枕套':i.type;
+async function get(q){const r=await fetch(API_URL+'?'+q);const j=await r.json();if(j.error)throw new Error(j.error);return tidy(j)}
 async function post(b){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)});const j=await r.json();if(j.error)throw new Error(j.error);return j}
 const shownPrice=i=>STAFF?i.staff:i.price;
 const cartImg=sku=>{for(const s of DATA.series){const i=s.items.find(x=>x.sku===sku);if(i)return i.img||s.cover||(s.items.find(x=>x.img)||{}).img||''}return ''};
@@ -210,8 +215,8 @@ function sizesBlock(){return `<section class="sizes"><h2>尺寸與注意事項</
 </div></section>`}
 
 function renderShop(){
- const types=['全部',...TYPE_ORDER.filter(t=>DATA.series.some(s=>s.items.some(i=>i.type===t)))];
- const list=DATA.series.filter(s=>filter==='全部'||s.items.some(i=>i.type===filter));
+ const types=['全部',...TYPE_ORDER.filter(t=>DATA.series.some(s=>s.items.some(i=>catOf(i)===t)))];
+ const list=DATA.series.filter(s=>filter==='全部'||s.items.some(i=>catOf(i)===filter));
  const count=cart.reduce((a,c)=>a+c.qty,0);
  $('#app').innerHTML=`<div class="wrap"><header class="top"><h1>韓國寢具型錄</h1>
  <p>${STAFF?`員工預購至 <span class="deadline">${fmtDeadline(DATA.deadline)}</span>，${DATA.open?`選好款式後送出訂單${DATA.arrival?'，'+esc(DATA.arrival):''}。`:'目前已截止，如需協助請私訊官方 LINE。'}`:`歡迎挑選喜歡的款式，想訂購請告訴永美門市人員，或私訊官方 LINE ${LINE}。`}</p><p style="margin-top:14px">${lineBtn()}</p></header></div>
@@ -223,7 +228,7 @@ function renderShop(){
  $('#app').querySelectorAll('img').forEach(i=>i.onerror=()=>{i.style.visibility='hidden'});
 }
 function card(s){
- const items=filter==='全部'?s.items:s.items.filter(i=>i.type===filter);
+ const items=filter==='全部'?s.items:s.items.filter(i=>catOf(i)===filter);
  const min=Math.min(...items.map(shownPrice));
  const colors=[...new Map(s.items.filter(i=>i.colorCode).map(i=>[i.colorCode,i])).keys()];
  const types=[...new Set(s.items.map(i=>i.type))].sort((a,b)=>TYPE_ORDER.indexOf(a)-TYPE_ORDER.indexOf(b));
