@@ -198,7 +198,7 @@ const dlg=$('#dlg');
 const KW=/(絨毛|毛絨|純?天絲|撞色|雙色|雙面|棉被|四季|冬被|枕套|床墊)/;
 const XCOLOR={BR:'棕',YL:'黃',NV:'深藍',PP:'紫',OR:'橘',IV:'米白'};
 function seriesNameOf(s){const it=s.items.find(i=>!/床墊|枕套/.test(i.name))||s.items[0];if(!it)return s.name;const base=it.name.split('｜')[0].replace(/（.*$/,'').trim();if(/\s/.test(base))return base.split(/\s+/)[0];const m=base.match(new RegExp('^(.+?)\\s*'+KW.source));return m?m[1]:base}
-function tidy(j){(j.series||[]).forEach(s=>{s.name=seriesNameOf(s);s.items.forEach(i=>{if(XCOLOR[i.color])i.color=XCOLOR[i.color]})});return j}
+function tidy(j){(j.series||[]).forEach(s=>{s.name=seriesNameOf(s);s.items.forEach(i=>{if(XCOLOR[i.color])i.color=XCOLOR[i.color];if(!i.dim){const d=String(i.name).match(/(\d{2,3})\s*[x×X*＊]\s*(\d{2,3})/);i.dim=d?d[1]+'x'+d[2]:''}})});return j}
 const catOf=i=>i.type==='毛絨枕套'?'枕套':i.type;
 async function get(q){const r=await fetch(API_URL+'?'+q);const j=await r.json();if(j.error)throw new Error(j.error);return tidy(j)}
 async function post(b){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)});const j=await r.json();if(j.error)throw new Error(j.error);return j}
