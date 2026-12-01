@@ -284,7 +284,7 @@ function openCart(){
  const total=cart.reduce((a,c)=>a+m[c.sku].staff*c.qty,0);
  const v=window.__form||{};
  dlg.innerHTML=`<div class="cart"><button class="x" aria-label="關閉" data-close>×</button><h2>訂購清單</h2>
- ${cart.length?cart.map(c=>{const t=cartImg(c.sku);return `<div class="crow"><div class="ct">${t?`<img src="${img(t,200)}" alt="" loading="lazy">`:''}</div><div>${esc(m[c.sku].name)}<br><small>${esc(c.sku)}</small></div><div>${money(m[c.sku].staff*c.qty)}</div>
+ ${cart.length?cart.map(c=>{const t=cartImg(c.sku);return `<div class="crow"><div class="ct">${t?`<img referrerpolicy="no-referrer" src="${img(t,200)}" alt="" loading="lazy">`:''}</div><div>${esc(m[c.sku].name)}<br><small>${esc(c.sku)}</small></div><div>${money(m[c.sku].staff*c.qty)}</div>
  <div class="cq"><label>數量 <input type="number" min="1" max="99" value="${c.qty}" data-q="${esc(c.sku)}" style="width:64px;padding:4px"></label><button class="linkbtn" data-rm="${esc(c.sku)}">移除</button></div></div>`}).join(''):'<p class="sub">清單是空的，先回型錄挑選款式。</p>'}
  ${cart.length?`<p class="bigprice">合計 ${money(total)}</p>
  <form id="of"><label class="f">姓名<input name="name" required maxlength="30" value="${esc(v.name)}" autocomplete="name"></label>
